@@ -86,6 +86,7 @@ namespace JamaaTech.Smpp.Net.Lib.Tests
         public void WaitResponse_BlocksUntilResponseArrives()
         {
             var handler = new ResponseHandlerV2();
+            handler.DefaultResponseTimeout = 1000;
             uint seq = 0x1234;
             var req = new TestRequestPDU(seq);
             var resp = new TestResponsePDU(seq);
@@ -465,6 +466,7 @@ namespace JamaaTech.Smpp.Net.Lib.Tests
         public void Handle_MixedSyncAsyncContexts_ThreadSafe()
         {
             var handler = new ResponseHandlerV2();
+            handler.DefaultResponseTimeout = 1000;
             var results = new ConcurrentBag<ResponsePDU>();
             var exceptions = new ConcurrentBag<Exception>();
             const int operationCount = 100;
