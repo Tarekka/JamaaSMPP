@@ -3,8 +3,21 @@
   <PropertyGroup>
     <TargetFrameworks>net48;netstandard2.0;net8.0</TargetFrameworks>
     <AssemblyName>JamaaTech.Smpp.Net.Server</AssemblyName>
+    <PackageId>Tarekka.JamaaSMPP.Server</PackageId>
+    <Title>Jamaa SMPP Server</Title>
+    <Description>Event-driven SMPP server library for accepting ESME connections, handling binds and requests, and sending delivery receipts.</Description>
+    <TargetsForTfmSpecificBuildOutput>$(TargetsForTfmSpecificBuildOutput);CopyProjectReferencesToPackage</TargetsForTfmSpecificBuildOutput>
   </PropertyGroup>
   <ItemGroup>
-    <ProjectReference Include="..\JamaaTech.SMPP.Net.Lib\Smpp.Net.Lib.csproj" />
+    <ProjectReference Include="..\JamaaTech.SMPP.Net.Lib\Smpp.Net.Lib.csproj">
+      <ReferenceOutputAssembly>true</ReferenceOutputAssembly>
+      <PrivateAssets>all</PrivateAssets>
+      <IncludeAssets>Smpp.Net.Lib.dll</IncludeAssets>
+    </ProjectReference>
   </ItemGroup>
+  <Target DependsOnTargets="ResolveReferences" Name="CopyProjectReferencesToPackage">
+    <ItemGroup>
+      <BuildOutputInPackage Include="@(ReferenceCopyLocalPaths-&gt;WithMetadataValue('ReferenceSourceTarget', 'ProjectReference'))" />
+    </ItemGroup>
+  </Target>
 </Project>

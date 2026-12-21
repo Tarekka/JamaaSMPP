@@ -15,7 +15,7 @@ This is created based on  https://jamaasmpp.codeplex.com/
 - Read User Guide [http://www.seleniumsoftware.com/user-guide.htm](http://www.seleniumsoftware.com/user-guide.htm)
 
 # What's new?
-### Unreleased
+### v2.1.0-prepaid.1
 
 - Added: `SmppServer` and `SmppServerSession` for multi-connection, event-driven SMPP server hosting. See [the server guide](docs/SmppServer.md) for synchronous request routing, fail-closed defaults, response correlation, timeouts, and shutdown behavior.
 

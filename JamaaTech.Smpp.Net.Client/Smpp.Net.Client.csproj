@@ -5,7 +5,7 @@
   <PropertyGroup>
     <TargetFrameworks>net48;netstandard2.0;net8.0</TargetFrameworks>
     <AssemblyName>JamaaTech.Smpp.Net.Client</AssemblyName>
-    <PackageId>JamaaSMPP</PackageId>
+    <PackageId>Tarekka.JamaaSMPP</PackageId>
     <TargetsForTfmSpecificBuildOutput>$(TargetsForTfmSpecificBuildOutput);CopyProjectReferencesToPackage</TargetsForTfmSpecificBuildOutput>
   </PropertyGroup>
 
@@ -16,6 +16,7 @@
   <ItemGroup>
     <ProjectReference Include="..\JamaaTech.SMPP.Net.Lib\Smpp.Net.Lib.csproj">
       <ReferenceOutputAssembly>true</ReferenceOutputAssembly>
+      <PrivateAssets>all</PrivateAssets>
       <IncludeAssets>Smpp.Net.Lib.dll</IncludeAssets>
     </ProjectReference>
   </ItemGroup>
