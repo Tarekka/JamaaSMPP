@@ -12,6 +12,7 @@ using Xunit;
 
 namespace JamaaTech.Smpp.Net.Lib.Tests
 {
+    [Collection(ResponseHandlerTestCollection.Name)]
     public class ResponseHandlerTests : IDisposable
     {
         private readonly int _originalMin;
@@ -256,6 +257,7 @@ namespace JamaaTech.Smpp.Net.Lib.Tests
         public void WaitResponse_ConcurrentAccess_ThreadSafe()
         {
             var handler = new ResponseHandlerV2();
+            handler.DefaultResponseTimeout = 1000;
             var results = new ConcurrentBag<ResponsePDU>();
             var exceptions = new ConcurrentBag<Exception>();
             const int threadCount = 5;
@@ -306,6 +308,7 @@ namespace JamaaTech.Smpp.Net.Lib.Tests
         public async Task WaitResponseAsync_ConcurrentAccess_ThreadSafe()
         {
             var handler = new ResponseHandlerV2();
+            handler.DefaultResponseTimeout = 1000;
             var results = new ConcurrentBag<ResponsePDU>();
             var exceptions = new ConcurrentBag<Exception>();
             const int threadCount = 5;
@@ -580,7 +583,7 @@ namespace JamaaTech.Smpp.Net.Lib.Tests
                             else
                             {
                                 // Success case
-                                var waitTask = Task.Run(() => handler.WaitResponse(req));
+                                var waitTask = Task.Run(() => handler.WaitResponse(req, 5000));
                                 Thread.Sleep(5);
                                 handler.Handle(resp);
                                 var result = waitTask.Result;

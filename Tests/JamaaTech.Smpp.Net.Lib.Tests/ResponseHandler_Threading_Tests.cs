@@ -11,6 +11,7 @@ using Xunit.Abstractions;
 
 namespace JamaaTech.Smpp.Net.Lib.Tests
 {
+    [Collection(ResponseHandlerTestCollection.Name)]
     public class ResponseHandler_Threading_Tests : IDisposable
     {
         private readonly ITestOutputHelper output;
