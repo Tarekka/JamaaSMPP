@@ -20,7 +20,7 @@ namespace JamaaTech.Smpp.Net.Lib.Protocol
     {
         #region Constructors
         internal GenericNack(PDUHeader header, SmppEncodingService smppEncodingService)
-            : base(header, smppEncodingService) { }
+            : base(new PDUHeader(CommandType.GenericNack, header.SequenceNumber, header.ErrorCode), smppEncodingService) { }
         #endregion
 
         #region Properties

@@ -104,7 +104,7 @@ namespace JamaaTech.Smpp.Net.Lib.Protocol
         #region Methods
         public override ResponsePDU CreateDefaultResponce()
         {
-            PDUHeader header = new PDUHeader(CommandType.ReplaceSm,vHeader.SequenceNumber);
+            PDUHeader header = new PDUHeader(CommandType.ReplaceSmResp,vHeader.SequenceNumber);
             return new ReplaceSmResp(header, vSmppEncodingService);
         }
 

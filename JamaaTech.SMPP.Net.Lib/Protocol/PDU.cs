@@ -59,7 +59,7 @@ namespace JamaaTech.Smpp.Net.Lib.Protocol
         public static GenericNack GenericNack(PDUHeader header, SmppErrorCode errorCode, SmppEncodingService smppEncodingService)
         {
             if (header == null) { throw new ArgumentNullException("header"); }
-            GenericNack gNack = (GenericNack)CreatePDU(header, smppEncodingService);
+            GenericNack gNack = new GenericNack(header, smppEncodingService);
             gNack.Header.ErrorCode = errorCode;
             return gNack;
         }

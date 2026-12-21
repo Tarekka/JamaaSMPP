@@ -35,12 +35,12 @@ namespace JamaaTech.Smpp.Net.Lib.Protocol
         #region Properties
         public override SmppEntityType AllowedSource
         {
-            get { return SmppEntityType.ESME; }
+            get { return SmppEntityType.Any; }
         }
 
         public override SmppSessionState AllowedSession
         {
-            get { return SmppSessionState.Transmitter; }
+            get { return SmppSessionState.Receiver; }
         }
 
         public byte ProtocolID
@@ -96,7 +96,7 @@ namespace JamaaTech.Smpp.Net.Lib.Protocol
         }
 
         public DeliverSm(SmppEncodingService smppEncodingService)
-            : this(new PDUHeader(CommandType.SubmitSm), smppEncodingService)
+            : this(new PDUHeader(CommandType.DeliverSm), smppEncodingService)
         { }
         #endregion
 
