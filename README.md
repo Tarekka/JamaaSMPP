@@ -1,5 +1,5 @@
 # JamaaSMPP
-Jamaa SMPP Client is a .NET implementation of the SMPP protocol that focuses on providing an easy-to-use and robust SMPP client library for .NET developers. This project is intended to be used by developers who want to integrate SMS functionalities in their applications as well as students who are learning the SMPP protocol.
+JamaaSMPP is a .NET implementation of the SMPP protocol that provides an easy-to-use, robust SMPP client and an event-driven SMPP server library. It is intended for .NET developers integrating SMS functionality into their applications, as well as students learning the SMPP protocol. See [docs/SmppServer.md](docs/SmppServer.md) for accepting connections, handling binds and requests, and pushing delivery receipts from `SmppServer`.
 
 ## Based On
 This is created based on  https://jamaasmpp.codeplex.com/
@@ -15,6 +15,10 @@ This is created based on  https://jamaasmpp.codeplex.com/
 - Read User Guide [http://www.seleniumsoftware.com/user-guide.htm](http://www.seleniumsoftware.com/user-guide.htm)
 
 # What's new?
+### Unreleased
+
+- Added: `SmppServer` and `SmppServerSession` for multi-connection, event-driven SMPP server hosting. See [the server guide](docs/SmppServer.md) for synchronous request routing, fail-closed defaults, response correlation, timeouts, and shutdown behavior.
+
 ### v2.0.0
 
 - **BREAKING: remove NET40 compatibility**

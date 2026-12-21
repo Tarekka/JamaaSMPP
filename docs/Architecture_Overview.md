@@ -41,6 +41,12 @@ graph TB
         SM[ShortMessage]
     end
     
+    subgraph "Server Layer"
+        SV[SmppServer]
+        SVS[SmppServerSession]
+        SVP[SmppServerProperties]
+    end
+
     subgraph "Session Layer"
         SCS[SmppClientSession]
         RH[ResponseHandler]
@@ -60,12 +66,20 @@ graph TB
     
     subgraph "External Systems"
         SMSC[SMSC Server]
+        ESME[ESME Clients]
     end
     
     APP --> SC
+    APP --> SV
     CONFIG --> CP
+    CONFIG --> SVP
     SC --> SCS
     SC --> SM
+    SV --> SVS
+    SV --> SVP
+    SVS --> RH
+    SVS --> PT
+    SVS --> SP
     SCS --> RH
     SCS --> PT
     SCS --> SP
@@ -74,7 +88,9 @@ graph TB
     PT --> TCP
     SP --> TCP
     TCP --> SOCKET
+    SVS --> TCP
     SOCKET --> SMSC
+    ESME --> SOCKET
 ```
 
 ### Component Layers
@@ -93,6 +109,8 @@ graph TD
     subgraph "Core Components"
         SC[SmppClient]
         SCS[SmppClientSession]
+        SV[SmppServer]
+        SVS[SmppServerSession]
         SP[StreamParser]
         PT[PDUTransmitter]
         RH[ResponseHandler]
@@ -116,6 +134,11 @@ graph TD
     
     SC --> SCS
     SC --> SM
+    SV --> SVS
+    SVS --> SP
+    SVS --> PT
+    SVS --> RH
+    SVS --> TCP
     SCS --> SP
     SCS --> PT
     SCS --> RH
@@ -137,6 +160,8 @@ graph TD
 | Component | Primary Responsibility | Dependencies | Events |
 |-----------|----------------------|--------------|--------|
 | SmppClient | High-level interface, connection management | SmppClientSession, ShortMessage | ConnectionStateChanged, MessageReceived, MessageSent |
+| SmppServer | TCP listening, connection lifecycle, request routing | SmppServerSession, SmppServerProperties | BindRequestReceived, RequestReceived, ClientConnected/Bound/Disconnected, ServerError, StateChanged |
+| SmppServerSession | Accepted-socket session, bind/control state, response correlation, bounded close | StreamParser, PDUTransmitter, ConcurrentResponseHandler, TcpIpSession | PduReceived, Bound, HandlerException, PduError, SessionClosed |
 | SmppClientSession | Session coordination, PDU processing | StreamParser, PDUTransmitter, ResponseHandler | PduReceived, SessionClosed |
 | StreamParser | Byte stream parsing, PDU creation | TcpIpSession, SmppEncodingService | PDUError, ParserException |
 | PDUTransmitter | PDU transmission | TcpIpSession | None |
@@ -189,6 +214,30 @@ sequenceDiagram
     SC->>SC: CreateMessage()
     SC->>APP: MessageReceived Event
     SC->>SMSC: DeliverSmResp
+```
+
+### Server Request Flow
+```mermaid
+sequenceDiagram
+    participant ESME as ESME Client
+    participant SV as SmppServer
+    participant SVS as SmppServerSession
+    participant SP as StreamParser
+    participant APP as Application
+    participant RH as ResponseHandler
+
+    ESME->>SV: TCP connect
+    SV->>SVS: Create and wire session
+    SV->>SVS: Start parser
+    ESME->>SP: bind / request PDU
+    SP->>SVS: Dispatch request
+    SVS->>SV: PduReceived
+    SV->>APP: BindRequestReceived / RequestReceived
+    APP-->>SV: ResponsePDU
+    SV-->>SVS: Apply response
+    SVS->>ESME: Send reply
+    SV->>APP: Off-thread connected/bound/disconnected notifications
+    Note over SV,RH: Server-initiated requests use a pending-response adapter and ConcurrentResponseHandler
 ```
 
 ### Connection Establishment Flow
@@ -316,6 +365,8 @@ graph TB
 ### Thread Safety
 - **SmppClient**: Thread-safe for multiple operations
 - **SmppClientSession**: Thread-safe with proper synchronization
+- **SmppServer**: Locked start/stop state machine with generation checks for stale callbacks
+- **SmppServerSession**: Serialized bind/unbind/terminal transitions; normal requests may run concurrently
 - **StreamParser**: Runs in dedicated background thread
 - **PDUTransmitter**: Thread-safe (stateless)
 - **ResponseHandler**: Thread-safe with locking mechanisms

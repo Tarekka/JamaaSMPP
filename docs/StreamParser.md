@@ -85,6 +85,7 @@ classDiagram
         -ResponseHandler vResponseHandler
         -SmppEncodingService vSmppEncodingService
         -TraceSwitch vTraceSwitch
+        +int MaxPduLength
         +PDUError event
         +ParserException event
         -WaitPDU() PDU
@@ -153,23 +154,28 @@ The PDU parsing follows a structured approach:
 flowchart TD
     A[Start WaitPDU] --> B[Read Header Bytes]
     B --> C[Parse PDU Header]
-    C --> D[Create PDU Object]
+    C --> V{16 <= CommandLength <= MaxPduLength}
+    V -- invalid --> FC[Run synchronous fatal-error callback]
+    V -- valid --> D[Create PDU Object]
     D --> E[Read Body Bytes]
     E --> F[Set Body Data]
     F --> G[Return PDU]
     
     B --> H[TCP/IP Exception]
-    C --> I[Invalid PDU Command]
-    D --> I
+    D --> I[Invalid PDU Command]
     E --> J[TCP/IP Exception]
     F --> K[Malformed PDU Body]
+    K --> CB[Run synchronous error callback]
     
     H --> L[Handle Exception]
-    I --> M[Raise PDU Error Event]
     J --> L
-    K --> M
+    FC --> M[Queue public PDUError and ParserException]
+    I --> M
+    CB --> M
+    M --> R[Recoverable command/body error may continue]
     L --> N[Stop Parser]
-    M --> N
+    M -- invalid length --> N
+    N --> X[Owning server session closes TCP]
 ```
 
 ## Related Components
@@ -364,10 +370,12 @@ graph TD
 ```
 
 ### Error Handling Strategy
-1. **Silent Handling**: PDU and TcpIp exceptions are caught silently to allow processing to continue
-2. **Event Raising**: Errors are communicated through events (`PDUError`, `ParserException`)
-3. **Graceful Degradation**: The parser attempts to continue processing after recoverable errors
-4. **Logging**: All errors are logged with appropriate detail levels
+1. **Length validation first**: `CommandLength` must be at least 16 and no greater than `MaxPduLength` (default 1 MiB) before PDU creation or a length-derived body allocation. `SmppServer` configures a 128 KiB limit.
+2. **Synchronous fatal cleanup**: An internal callback lets the owning server session send a best-effort GenericNack and force-close TCP before public notifications are queued. Invalid lengths cannot be resynchronized and always stop the parser.
+3. **Event Raising**: Errors are communicated through `PDUError` and `ParserException`; malformed command/body errors use `PDUError`.
+4. **Public event ordering is not guaranteed**: Each public handler is independently scheduled. An application must not require `PDUError` to be observed before `ParserException` (or vice versa), or either to be observed before an off-thread session-closed notification.
+5. **Recoverable errors**: Valid-length malformed commands/bodies may allow continued parsing after the error reply. TCP failures and invalid lengths terminate the stream.
+6. **Logging**: Errors are logged with appropriate detail levels.
 
 ### Error Event Handling
 ```csharp
