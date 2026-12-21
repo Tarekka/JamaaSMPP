@@ -34,6 +34,7 @@ namespace JamaaTech.Smpp.Net.Lib
         private PduProcessorCallback vProcessorCallback;
         private IResponseHandler vResponseHandler;
         private SmppEncodingService vSmppEncodingService;
+        private int vMaxPduLength = 1024 * 1024;
         //--
         private TraceSwitch vTraceSwitch;
         #endregion
@@ -71,6 +72,20 @@ namespace JamaaTech.Smpp.Net.Lib
         #endregion
 
         #region Properties
+        /// <summary>
+        /// Gets or sets the maximum accepted PDU length in bytes. The default is 1 MiB.
+        /// </summary>
+        public int MaxPduLength
+        {
+            get { return vMaxPduLength; }
+            set { vMaxPduLength = value; }
+        }
+
+        /// <summary>
+        /// Runs synchronously for fatal parsing errors before public events are queued.
+        /// The PDU argument is null when the declared length was invalid.
+        /// </summary>
+        internal Action<PDUException, PDUHeader, PDU> FatalErrorCallback { get; set; }
 
         #endregion
 
@@ -145,6 +160,24 @@ namespace JamaaTech.Smpp.Net.Lib
             header = PDUHeader.Parse(new ByteBuffer(headerBytes), vSmppEncodingService);
             _Log.TraceFormat("PDU header: {0}", Logging.LoggingExtensions.DumpString(header, vSmppEncodingService));
 
+            if (header.CommandLength < 16 || header.CommandLength > vMaxPduLength)
+            {
+                PDUException lengthException = new PDUException(
+                    SmppErrorCode.ESME_RINVCMDLEN,
+                    string.Format("Invalid PDU command length: {0}", header.CommandLength));
+                try
+                {
+                    if (FatalErrorCallback != null) { FatalErrorCallback(lengthException, header, null); }
+                }
+                catch (Exception callbackEx)
+                {
+                    _Log.Error("Fatal stream parser error callback failed", callbackEx);
+                }
+                RaisePduErrorEvent(lengthException, headerBytes, header, null);
+                HandleException(lengthException);
+                throw lengthException;
+            }
+
             try { pdu = PDU.CreatePDU(header, vSmppEncodingService); }
             catch (InvalidPDUCommandException inv_ex)
             {
@@ -184,6 +217,14 @@ namespace JamaaTech.Smpp.Net.Lib
                 ByteBuffer pBuffer = new ByteBuffer((int)header.CommandLength);
                 pBuffer.Append(headerBytes);
                 pBuffer.Append(bodyBytes);
+                try
+                {
+                    if (FatalErrorCallback != null) { FatalErrorCallback(pdu_ex, header, pdu); }
+                }
+                catch (Exception callbackEx)
+                {
+                    _Log.Error("Fatal stream parser error callback failed", callbackEx);
+                }
                 RaisePduErrorEvent(pdu_ex, pBuffer.ToBytes(), header, pdu);
                 _Log.WarnFormat("200013:Malformed PDU body received:{0}", pdu_ex, pBuffer.DumpString());
                 if (vTraceSwitch.TraceWarning)

@@ -48,6 +48,10 @@ namespace JamaaTech.Smpp.Net.Lib.Networking
         /// Properties for this instance
         /// </summary>
         private TcpIpSessionProperties vProperties;
+        /// <summary>
+        /// Serializes complete PDU writes across synchronous and asynchronous senders.
+        /// </summary>
+        private SemaphoreSlim vSendLock;
         #endregion
 
         #region Constructors
@@ -62,6 +66,7 @@ namespace JamaaTech.Smpp.Net.Lib.Networking
             vSocket = socket;
             vSessionType = sessionType;
             vSyncRoot = new object();
+            vSendLock = new SemaphoreSlim(1, 1);
         }
         #endregion
 
@@ -140,17 +145,16 @@ namespace JamaaTech.Smpp.Net.Lib.Networking
             lock (vSyncRoot)
             {
                 if (!vIsAlive) { WrapAndThrow(exception); }
-                vIsAlive = false;
             }
             /*
              * If an exception is thrown during sending or receiving data operation
              * this session cannot be guaranteed to be stable enough to serve subsequent requests
              * as some infromation might have been lost when exception was thrown.
-             * 
+             *
              * We therefore shutdown this session so that any subsequent requests are denied.
              */
-            TerminateSession(SessionCloseReason.ExceptionThrown, exception); //Shutdown this session to release claimed resources
-            RaiseSessionExceptionEvent(exception);
+            bool firstTransition = TerminateSession(SessionCloseReason.ExceptionThrown, exception);
+            if (firstTransition) { RaiseSessionExceptionEvent(exception); }
             WrapAndThrow(exception);
 
         }
@@ -187,14 +191,18 @@ namespace JamaaTech.Smpp.Net.Lib.Networking
         private static Socket CreateClientSocket()
         {
             Socket socket = new Socket(AddressFamily.InterNetwork, SocketType.Stream, ProtocolType.Tcp);
-            //Setting default properties
-            socket.NoDelay = true; //Disable Nagle algorithm
-            socket.LingerState.Enabled = false; //Use default linger options
-            socket.SendBufferSize = 1024; //Set send buffer size to 1KiB
-            socket.ReceiveBufferSize = 4 * 1024; //Set receive buffer size to 4KiB
-            socket.SendTimeout = 0; //Sending operation should never timeout
-            socket.ReceiveTimeout = 0; //Receive operation should never timeout
-            return socket; //return the socket
+            ApplySocketOptions(socket);
+            return socket;
+        }
+
+        private static void ApplySocketOptions(Socket socket)
+        {
+            socket.NoDelay = true;
+            socket.LingerState.Enabled = false;
+            socket.SendBufferSize = 1024;
+            socket.ReceiveBufferSize = 4 * 1024;
+            socket.SendTimeout = 0;
+            socket.ReceiveTimeout = 0;
         }
         /// <summary>
         /// Check if this session can be used, that is if the connection is alive otherwise an TcpIpConnectionException is thrown
@@ -255,40 +263,90 @@ namespace JamaaTech.Smpp.Net.Lib.Networking
         #region Public Methods
         public void Send(byte[] buffer)
         {
-            CheckSession();
-            try { vSocket.Send(buffer); }
-            catch (SocketException ex)
-            { HandleException(ex); }
+            SendRange(buffer, 0, buffer.Length);
         }
 
         public void Send(byte[] buffer, int start, int length)
         {
-            CheckSession();
-            try { vSocket.Send(buffer, start, length, SocketFlags.None); }
-            catch (SocketException ex)
-            { HandleException(ex); }
+            SendRange(buffer, start, length);
         }
 
-        public async Task SendAsync(byte[] buffer, CancellationToken cancellationToken = default)
+        private void SendRange(byte[] buffer, int start, int length)
         {
             CheckSession();
-            try 
-            { 
-                await vSocket.SendAsync(new ArraySegment<byte>(buffer), SocketFlags.None).ConfigureAwait(false);
+            vSendLock.Wait();
+            try
+            {
+                int bytesSent = 0;
+                while (bytesSent < length)
+                {
+                    int count = vSocket.Send(buffer, start + bytesSent, length - bytesSent, SocketFlags.None);
+                    if (count <= 0)
+                    {
+                        throw new SocketException((int)SocketError.ConnectionReset);
+                    }
+                    bytesSent += count;
+                }
             }
             catch (SocketException ex)
-            { HandleException(ex); }
+            {
+                HandleException(ex);
+            }
+            catch (ObjectDisposedException ex)
+            {
+                HandleDisposedException(ex);
+            }
+            finally
+            {
+                vSendLock.Release();
+            }
         }
 
-        public async Task SendAsync(byte[] buffer, int start, int length, CancellationToken cancellationToken = default)
+        public Task SendAsync(byte[] buffer, CancellationToken cancellationToken = default)
+        {
+            return SendRangeAsync(buffer, 0, buffer.Length, cancellationToken);
+        }
+
+        /// <summary>
+        /// Sends the requested range completely. The cancellation token can cancel waiting
+        /// for this session's send lock, but cannot cancel a socket send already in flight.
+        /// </summary>
+        public Task SendAsync(byte[] buffer, int start, int length, CancellationToken cancellationToken = default)
+        {
+            return SendRangeAsync(buffer, start, length, cancellationToken);
+        }
+
+        private async Task SendRangeAsync(byte[] buffer, int start, int length, CancellationToken cancellationToken)
         {
             CheckSession();
-            try 
-            { 
-                await vSocket.SendAsync(new ArraySegment<byte>(buffer, start, length), SocketFlags.None).ConfigureAwait(false);
+            await vSendLock.WaitAsync(cancellationToken).ConfigureAwait(false);
+            try
+            {
+                int bytesSent = 0;
+                while (bytesSent < length)
+                {
+                    int count = await vSocket.SendAsync(
+                        new ArraySegment<byte>(buffer, start + bytesSent, length - bytesSent),
+                        SocketFlags.None).ConfigureAwait(false);
+                    if (count <= 0)
+                    {
+                        throw new SocketException((int)SocketError.ConnectionReset);
+                    }
+                    bytesSent += count;
+                }
             }
             catch (SocketException ex)
-            { HandleException(ex); }
+            {
+                HandleException(ex);
+            }
+            catch (ObjectDisposedException ex)
+            {
+                HandleDisposedException(ex);
+            }
+            finally
+            {
+                vSendLock.Release();
+            }
         }
 
         public int Receive(byte[] buffer)
@@ -296,7 +354,15 @@ namespace JamaaTech.Smpp.Net.Lib.Networking
             CheckSession();
             try { return vSocket.Receive(buffer); }
             catch (SocketException ex)
-            { HandleException(ex); throw; }
+            {
+                HandleException(ex);
+                throw;
+            }
+            catch (ObjectDisposedException ex)
+            {
+                HandleDisposedException(ex);
+                throw;
+            }
         }
 
         public int Receive(byte[] buffer, int start, int length)
@@ -309,38 +375,90 @@ namespace JamaaTech.Smpp.Net.Lib.Networking
                 //as this indicates a closed socket connection by the remote host.
                 if (received == 0)
                 {
-                    lock (vSyncRoot)
-                    {
-                        if (!vIsAlive) { return received; }
-                        vIsAlive = false;
-                    }
                     TerminateSession(SessionCloseReason.SocketShutdown, null);
                 }
                 return received;
             }
             catch (SocketException ex)
-            { HandleException(ex); throw; }
+            {
+                HandleException(ex);
+                throw;
+            }
+            catch (ObjectDisposedException ex)
+            {
+                HandleDisposedException(ex);
+                throw;
+            }
         }
 
         public void EndSession()
         {
-            lock (vSyncRoot)
-            {
-                if (!vIsAlive) { return; }
-                TerminateSession(SessionCloseReason.EndSessionCalled, null);
-                vIsAlive = false;
-            }
+            TerminateSession(SessionCloseReason.EndSessionCalled, null);
         }
 
-        private void TerminateSession(SessionCloseReason reason, Exception exception)
+        private void HandleDisposedException(ObjectDisposedException exception)
         {
-            //shutdown socket
-            vSocket.Shutdown(SocketShutdown.Both);
-            //disconnect socket
-            vSocket.Disconnect(false);
-            //Close to release any resources claimed by the socket instance
-            vSocket.Close();
+            TerminateSession(SessionCloseReason.EndSessionCalled, exception);
+            throw new TcpIpSessionClosedException(exception);
+        }
+
+        private bool TerminateSession(SessionCloseReason reason, Exception exception)
+        {
+            lock (vSyncRoot)
+            {
+                if (!vIsAlive) { return false; }
+                vIsAlive = false;
+            }
+            try
+            {
+                vSocket.Shutdown(SocketShutdown.Both);
+            }
+            catch (Exception ex)
+            {
+                System.Diagnostics.Debug.WriteLine("TCP/IP session shutdown failed during close: {0}", ex.Message);
+            }
+            try
+            {
+                vSocket.Disconnect(false);
+            }
+            catch (Exception ex)
+            {
+                System.Diagnostics.Debug.WriteLine("TCP/IP session disconnect failed during close: {0}", ex.Message);
+            }
+            try
+            {
+                vSocket.Close();
+            }
+            catch (Exception ex)
+            {
+                System.Diagnostics.Debug.WriteLine("TCP/IP session close failed during close: {0}", ex.Message);
+            }
             RaiseSessionClosedEvent(reason, exception);
+            return true;
+        }
+
+        /// <summary>
+        /// Wraps an accepted socket in a server-side TCP/IP session.
+        /// The caller retains ownership only until this method returns successfully.
+        /// </summary>
+        /// <param name="socket">An accepted, connected socket.</param>
+        /// <returns>A live server-side session.</returns>
+        public static TcpIpSession OpenServerSession(Socket socket)
+        {
+            if (socket == null) { throw new ArgumentNullException("socket"); }
+            try
+            {
+                ApplySocketOptions(socket);
+                TcpIpSession session = new TcpIpSession(socket, SessionType.Server);
+                session.vProperties = new TcpIpSessionProperties(socket);
+                session.vIsAlive = true;
+                return session;
+            }
+            catch
+            {
+                socket.Dispose();
+                throw;
+            }
         }
 
         /// <summary>
