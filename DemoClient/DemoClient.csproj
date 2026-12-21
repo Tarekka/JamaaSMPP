@@ -7,7 +7,7 @@
 
   <ItemGroup>
     <ProjectReference Include="..\JamaaTech.Smpp.Net.Client\Smpp.Net.Client.csproj" />
-    <ProjectReference Include="..\JamaaTech.Smpp.Net.Lib\Smpp.Net.Lib.csproj" />
+    <ProjectReference Include="..\JamaaTech.SMPP.Net.Lib\Smpp.Net.Lib.csproj" />
   </ItemGroup>
 
 </Project>

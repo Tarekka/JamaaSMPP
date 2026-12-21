@@ -5,7 +5,7 @@ VisualStudioVersion = 17.14.36414.22
 MinimumVisualStudioVersion = 10.0.40219.1
 Project("{9A19103F-16F7-4668-BE54-9A1E7A4F7556}") = "Smpp.Net.Client", "JamaaTech.Smpp.Net.Client\Smpp.Net.Client.csproj", "{29B74C7F-40A4-41AF-A1CD-A30BB5FE2649}"
 EndProject
-Project("{9A19103F-16F7-4668-BE54-9A1E7A4F7556}") = "Smpp.Net.Lib", "JamaaTech.Smpp.Net.Lib\Smpp.Net.Lib.csproj", "{3FC3629D-8702-4ABF-BC8B-DB2EF91C1B57}"
+Project("{9A19103F-16F7-4668-BE54-9A1E7A4F7556}") = "Smpp.Net.Lib", "JamaaTech.SMPP.Net.Lib\Smpp.Net.Lib.csproj", "{3FC3629D-8702-4ABF-BC8B-DB2EF91C1B57}"
 EndProject
 Project("{9A19103F-16F7-4668-BE54-9A1E7A4F7556}") = "DemoClient", "DemoClient\DemoClient.csproj", "{96C6F0F6-2FA0-4F82-B68D-903264F02383}"
 EndProject

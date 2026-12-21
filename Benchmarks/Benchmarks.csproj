@@ -9,6 +9,6 @@
     <PackageReference Include="BenchmarkDotNet" Version="0.13.12" />
   </ItemGroup>
   <ItemGroup>
-    <ProjectReference Include="../JamaaTech.Smpp.Net.Lib/Smpp.Net.Lib.csproj" />
+    <ProjectReference Include="../JamaaTech.SMPP.Net.Lib/Smpp.Net.Lib.csproj" />
   </ItemGroup>
 </Project>
