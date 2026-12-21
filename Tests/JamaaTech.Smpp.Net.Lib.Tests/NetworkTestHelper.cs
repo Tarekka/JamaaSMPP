@@ -10,6 +10,7 @@ namespace JamaaTech.Smpp.Net.Lib.Tests
     {
         public TcpListener Listener { get; set; }
         public Socket Peer { get; set; }
+        public Socket AcceptedSocket { get; set; }
         public TcpIpSession Session { get; set; }
 
         public void Dispose()
@@ -25,7 +26,9 @@ namespace JamaaTech.Smpp.Net.Lib.Tests
 
     internal static class NetworkTestHelper
     {
-        public static async Task<NetworkTestPair> ConnectAsync(int peerReceiveBufferSize = 4096)
+        public static async Task<NetworkTestPair> ConnectAsync(
+            int peerReceiveBufferSize = 4096,
+            bool createTcpSession = true)
         {
             var listener = new TcpListener(IPAddress.Loopback, 0);
             listener.Start();
@@ -45,7 +48,8 @@ namespace JamaaTech.Smpp.Net.Lib.Tests
                 {
                     Listener = listener,
                     Peer = peer,
-                    Session = TcpIpSession.OpenServerSession(accepted)
+                    AcceptedSocket = accepted,
+                    Session = createTcpSession ? TcpIpSession.OpenServerSession(accepted) : null
                 };
             }
             catch

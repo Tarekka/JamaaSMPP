@@ -22,6 +22,10 @@ namespace JamaaTech.Smpp.Net.Lib
         UnbindRequested = 2,
         TcpIpSessionClosed = 3,
         TcpIpSessionError = 4,
-        EnquireLinkTimeout = 5
+        EnquireLinkTimeout = 5,
+        BindFailed = 6,
+        BindTimeout = 7,
+        IdleTimeout = 8,
+        ServerShutdown = 9
     }
 }
