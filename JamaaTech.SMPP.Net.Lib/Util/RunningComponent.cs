@@ -50,10 +50,24 @@ namespace JamaaTech.Smpp.Net.Lib.Util
         #region Interface Methods
         public void Start()
         {
-            lock (vSyncRoot) { if (vRunning) { return; } } //If this component is already running, do nothing
-            //Initialize component before running owner thread
-            InitializeComponent();
-            RunThread();
+            lock (vSyncRoot)
+            {
+                if (vRunning) { return; }
+                InitializeComponent();
+                vStopOnNextCycle = false;
+                vRunning = true;
+                try
+                {
+                    RunThread();
+                }
+                catch
+                {
+                    vRunning = false;
+                    vStopOnNextCycle = true;
+                    vRunningThread = null;
+                    throw;
+                }
+            }
         }
 
         public void Stop()
@@ -63,26 +77,20 @@ namespace JamaaTech.Smpp.Net.Lib.Util
 
         public void Stop(bool allowCompleteCycle)
         {
+            Thread threadToJoin = null;
             lock (vSyncRoot)
             {
-                if (!vRunning) { return; } //If this component is stopped, do nothing
-                vStopOnNextCycle = true; //Prevent running thread from continue looping
-                if (!allowCompleteCycle)
-                {
-                    // Use cooperative cancellation instead of Thread.Abort()
-                    // The thread will check vStopOnNextCycle in CanContinue() and exit gracefully
-                    if (vRunningThread != null && vRunningThread.IsAlive)
-                    {
-                        vRunningThread.Join(5000); // Wait up to 5 seconds for graceful shutdown
-                        if (vRunningThread.IsAlive)
-                        {
-                            // Log warning but don't force abort - let it finish naturally
-                            System.Diagnostics.Debug.WriteLine("Warning: Thread did not stop gracefully within timeout");
-                        }
-                    }
-                    vRunning = false;
-                    vRunningThread = null;
-                }
+                if (!vRunning) { return; }
+                vStopOnNextCycle = true;
+                if (!allowCompleteCycle) { threadToJoin = vRunningThread; }
+            }
+
+            if (threadToJoin == null || threadToJoin == Thread.CurrentThread) { return; }
+            if (!threadToJoin.Join(5000))
+            {
+                // Keep ownership and Running truthful: a replacement may start only
+                // after this worker has actually exited and cleared its own state.
+                System.Diagnostics.Debug.WriteLine("RunningComponent did not stop within its join timeout");
             }
         }
 
@@ -90,7 +98,6 @@ namespace JamaaTech.Smpp.Net.Lib.Util
 
         protected virtual void ThreadCallback()
         {
-            lock (vSyncRoot) { vRunning = true; vStopOnNextCycle = false; }
             try
             {
                 RunNow();
@@ -110,9 +117,12 @@ namespace JamaaTech.Smpp.Net.Lib.Util
             {
                 lock (vSyncRoot)
                 {
-                    vRunning = false;
-                    vRunningThread = null;
-                    vStopOnNextCycle = true;
+                    if (vRunningThread == Thread.CurrentThread)
+                    {
+                        vRunning = false;
+                        vRunningThread = null;
+                        vStopOnNextCycle = true;
+                    }
                 }
             }
         }

@@ -12,7 +12,7 @@ namespace JamaaTech.Smpp.Net.Lib.Tests
         private bool _shouldThrow = false;
         private readonly ManualResetEventSlim _runStarted = new ManualResetEventSlim(false);
 
-        public int RunCount => _runCount;
+        public int RunCount => Volatile.Read(ref _runCount);
         public ManualResetEventSlim RunStarted => _runStarted;
 
         public void SetShouldThrow(bool shouldThrow)
@@ -23,7 +23,7 @@ namespace JamaaTech.Smpp.Net.Lib.Tests
         protected override void RunNow()
         {
             _runStarted.Set();
-            _runCount++;
+            Interlocked.Increment(ref _runCount);
 
             if (_shouldThrow)
             {
@@ -45,6 +45,39 @@ namespace JamaaTech.Smpp.Net.Lib.Tests
         public new void StopOnNextCycle()
         {
             base.StopOnNextCycle();
+        }
+    }
+
+    public class BlockingRunningComponent : RunningComponent
+    {
+        private int _runCount;
+        public ManualResetEventSlim RunStarted { get; } = new ManualResetEventSlim(false);
+        public ManualResetEventSlim ReleaseWorker { get; } = new ManualResetEventSlim(false);
+        public int RunCount => Volatile.Read(ref _runCount);
+
+        protected override void RunNow()
+        {
+            Interlocked.Increment(ref _runCount);
+            RunStarted.Set();
+            ReleaseWorker.Wait();
+        }
+
+        public void PrepareForRestart()
+        {
+            ReleaseWorker.Reset();
+            RunStarted.Reset();
+        }
+    }
+
+    public class FailingInitializationComponent : TestRunningComponent
+    {
+        private volatile bool _failInitialization = true;
+
+        public void AllowInitialization() { _failInitialization = false; }
+
+        protected override void InitializeComponent()
+        {
+            if (_failInitialization) { throw new InvalidOperationException("Initialization failed"); }
         }
     }
 
@@ -75,24 +108,20 @@ namespace JamaaTech.Smpp.Net.Lib.Tests
 
             component.Stop();
 
-            // Wait a bit for the component to stop
-            Thread.Sleep(100);
             Assert.False(component.Running);
         }
 
         [Fact]
-        public void Stop_AllowCompleteCycle_StopsGracefully()
+        public async Task Stop_AllowCompleteCycle_StopsGracefully()
         {
             var component = new TestRunningComponent();
 
             component.Start();
             Assert.True(component.RunStarted.Wait(TimeSpan.FromSeconds(5)));
 
-            component.Stop(true); // Allow complete cycle
+            component.Stop(true);
 
-            // Wait for graceful shutdown
-            Thread.Sleep(200);
-            Assert.False(component.Running);
+            Assert.True(await WaitForStoppedAsync(component));
         }
 
         [Fact]
@@ -139,21 +168,18 @@ namespace JamaaTech.Smpp.Net.Lib.Tests
             component.Stop();
             component.Stop();
 
-            Thread.Sleep(100);
             Assert.False(component.Running);
         }
 
         [Fact]
-        public void RunNow_Exception_StopsComponent()
+        public async Task RunNow_Exception_StopsComponent()
         {
             var component = new TestRunningComponent();
             component.SetShouldThrow(true);
 
             component.Start();
 
-            // Component should stop due to exception
-            Thread.Sleep(200);
-            Assert.False(component.Running);
+            Assert.True(await WaitForStoppedAsync(component));
         }
 
         [Fact]
@@ -196,12 +222,11 @@ namespace JamaaTech.Smpp.Net.Lib.Tests
         }
 
         [Fact]
-        public void StartStop_ConcurrentAccess_ThreadSafe()
+        public async Task StartStop_ConcurrentAccess_ThreadSafe()
         {
             var component = new TestRunningComponent();
             var exceptions = new System.Collections.Concurrent.ConcurrentBag<Exception>();
 
-            // Multiple threads trying to start/stop
             var tasks = new Task[20];
             for (int i = 0; i < 20; i++)
             {
@@ -226,14 +251,11 @@ namespace JamaaTech.Smpp.Net.Lib.Tests
                 });
             }
 
-            Task.WaitAll(tasks);
+            await Task.WhenAll(tasks).WaitAsync(TimeSpan.FromSeconds(15));
 
-            // Should not have any exceptions
             Assert.Empty(exceptions);
-
-            // Final state should be consistent
-            var finalRunning = component.Running;
-            // Either running or stopped, but not in inconsistent state
+            component.Stop();
+            Assert.False(component.Running);
         }
 
         [Fact]
@@ -251,14 +273,13 @@ namespace JamaaTech.Smpp.Net.Lib.Tests
             Assert.True(component.CanContinue());
 
             component.Stop();
-            Thread.Sleep(100);
 
             // After stopping, should return false
             Assert.False(component.CanContinue());
         }
 
         [Fact]
-        public void StopOnNextCycle_SetsFlag()
+        public async Task StopOnNextCycle_SetsFlag()
         {
             var component = new TestRunningComponent();
 
@@ -267,9 +288,88 @@ namespace JamaaTech.Smpp.Net.Lib.Tests
 
             component.StopOnNextCycle();
 
-            // Component should stop on next cycle
-            Thread.Sleep(200);
+            Assert.True(await WaitForStoppedAsync(component));
+        }
+
+        [Fact]
+        public void RepeatedStartStop_RestartsExactlyOneWorkerEachTime()
+        {
+            var component = new TestRunningComponent();
+
+            for (int expectedCount = 1; expectedCount <= 5; expectedCount++)
+            {
+                component.RunStarted.Reset();
+                component.Start();
+                Assert.True(component.RunStarted.Wait(TimeSpan.FromSeconds(5)));
+                Assert.True(component.Running);
+                Assert.Equal(expectedCount, component.RunCount);
+
+                component.Stop();
+                Assert.False(component.Running);
+            }
+        }
+
+        [Fact]
+        public void InitializationFailure_CanBeCorrectedAndComponentStarted()
+        {
+            var component = new FailingInitializationComponent();
+
+            Assert.Throws<InvalidOperationException>(() => component.Start());
             Assert.False(component.Running);
+
+            component.AllowInitialization();
+            component.Start();
+
+            Assert.True(component.RunStarted.Wait(TimeSpan.FromSeconds(5)));
+            Assert.Equal(1, component.RunCount);
+            component.Stop();
+            Assert.False(component.Running);
+        }
+
+        [Fact]
+        public async Task StopTimeout_PreservesWorkerOwnershipUntilActualExit()
+        {
+            var component = new BlockingRunningComponent();
+            try
+            {
+                component.Start();
+                Assert.True(component.RunStarted.Wait(TimeSpan.FromSeconds(5)));
+
+                Task stop = Task.Run(() => component.Stop());
+                await stop.WaitAsync(TimeSpan.FromSeconds(8));
+                Assert.True(component.Running);
+                Assert.Equal(1, component.RunCount);
+
+                component.Start();
+                Assert.Equal(1, component.RunCount);
+
+                component.ReleaseWorker.Set();
+                Assert.True(await WaitForStoppedAsync(component));
+                Assert.Equal(1, component.RunCount);
+
+                component.PrepareForRestart();
+                component.Start();
+                Assert.True(component.RunStarted.Wait(TimeSpan.FromSeconds(5)));
+                Assert.Equal(2, component.RunCount);
+                component.ReleaseWorker.Set();
+                component.Stop();
+                Assert.False(component.Running);
+            }
+            finally
+            {
+                component.ReleaseWorker.Set();
+                component.Stop();
+            }
+        }
+
+        private static async Task<bool> WaitForStoppedAsync(RunningComponent component)
+        {
+            var stopwatch = System.Diagnostics.Stopwatch.StartNew();
+            while (component.Running && stopwatch.Elapsed < TimeSpan.FromSeconds(5))
+            {
+                await Task.Delay(10);
+            }
+            return !component.Running;
         }
     }
 }
