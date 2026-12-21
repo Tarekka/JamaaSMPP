@@ -159,6 +159,8 @@ namespace JamaaTech.Smpp.Net.Lib
         {
             get { return vCloseCompletion.Task; }
         }
+
+        internal event Action<SmppServerSession, SmppSessionCloseReason, Exception> TerminalClosed;
         #endregion
 
         #region Methods
@@ -633,6 +635,7 @@ namespace JamaaTech.Smpp.Net.Lib
                 vTcpIpSession.EndSession();
             }
             RaiseSessionClosedEvent();
+            TerminalClosed?.Invoke(this, vCloseReason, vCloseException);
             vCloseCompletion.TrySetResult(true);
         }
 

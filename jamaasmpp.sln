@@ -28,6 +28,12 @@ Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "JamaaTech.Smpp.Net.Lib.Test
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Benchmarks", "Benchmarks\Benchmarks.csproj", "{4C519B03-BEAB-4586-B8BF-9C2A43DDF87F}"
 EndProject
+Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "JamaaTech.Smpp.Net.Server", "JamaaTech.Smpp.Net.Server", "{119BC5D7-93A4-F213-CAA6-3BAC174B9F52}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Smpp.Net.Server", "JamaaTech.Smpp.Net.Server\Smpp.Net.Server.csproj", "{FB6849D0-FDF4-45A4-9191-48401D5C4BB1}"
+EndProject
+Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "JamaaTech.SMPP.Net.Lib", "JamaaTech.SMPP.Net.Lib", "{DB002DCC-6241-FB2D-2DE3-336AC09CFD2D}"
+EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
 		Debug|Any CPU = Debug|Any CPU
@@ -98,9 +104,24 @@ Global
 		{4C519B03-BEAB-4586-B8BF-9C2A43DDF87F}.Release|x64.Build.0 = Release|Any CPU
 		{4C519B03-BEAB-4586-B8BF-9C2A43DDF87F}.Release|x86.ActiveCfg = Release|Any CPU
 		{4C519B03-BEAB-4586-B8BF-9C2A43DDF87F}.Release|x86.Build.0 = Release|Any CPU
+		{FB6849D0-FDF4-45A4-9191-48401D5C4BB1}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{FB6849D0-FDF4-45A4-9191-48401D5C4BB1}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{FB6849D0-FDF4-45A4-9191-48401D5C4BB1}.Debug|x64.ActiveCfg = Debug|Any CPU
+		{FB6849D0-FDF4-45A4-9191-48401D5C4BB1}.Debug|x64.Build.0 = Debug|Any CPU
+		{FB6849D0-FDF4-45A4-9191-48401D5C4BB1}.Debug|x86.ActiveCfg = Debug|Any CPU
+		{FB6849D0-FDF4-45A4-9191-48401D5C4BB1}.Debug|x86.Build.0 = Debug|Any CPU
+		{FB6849D0-FDF4-45A4-9191-48401D5C4BB1}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{FB6849D0-FDF4-45A4-9191-48401D5C4BB1}.Release|Any CPU.Build.0 = Release|Any CPU
+		{FB6849D0-FDF4-45A4-9191-48401D5C4BB1}.Release|x64.ActiveCfg = Release|Any CPU
+		{FB6849D0-FDF4-45A4-9191-48401D5C4BB1}.Release|x64.Build.0 = Release|Any CPU
+		{FB6849D0-FDF4-45A4-9191-48401D5C4BB1}.Release|x86.ActiveCfg = Release|Any CPU
+		{FB6849D0-FDF4-45A4-9191-48401D5C4BB1}.Release|x86.Build.0 = Release|Any CPU
 	EndGlobalSection
 	GlobalSection(SolutionProperties) = preSolution
 		HideSolutionNode = FALSE
+	EndGlobalSection
+	GlobalSection(NestedProjects) = preSolution
+		{FB6849D0-FDF4-45A4-9191-48401D5C4BB1} = {119BC5D7-93A4-F213-CAA6-3BAC174B9F52}
 	EndGlobalSection
 	GlobalSection(ExtensibilityGlobals) = postSolution
 		SolutionGuid = {A49D42F6-1512-4538-8020-0D683E8E56B1}

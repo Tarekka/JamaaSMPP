@@ -9,6 +9,7 @@
   <ItemGroup>
     <ProjectReference Include="../../JamaaTech.SMPP.Net.Lib/Smpp.Net.Lib.csproj" />
     <ProjectReference Include="../../JamaaTech.Smpp.Net.Client/Smpp.Net.Client.csproj" />
+    <ProjectReference Include="../../JamaaTech.Smpp.Net.Server/Smpp.Net.Server.csproj" />
   </ItemGroup>
   <ItemGroup>
     <PackageReference Include="xunit" Version="2.9.0" />
