@@ -125,6 +125,19 @@ namespace JamaaTech.Smpp.Net.Client
 
         }
 
+        public static int CalculateSegments(DataCoding defaultEncoding, SmppEncodingService smppEncodingService, string vText)
+        {
+            int maxMessageLength = GetMaxMessageLength(defaultEncoding, false);
+            byte[] bytes = smppEncodingService.GetBytesFromString(vText, defaultEncoding);
+
+            if (vText.Length > maxMessageLength && bytes.Length > maxMessageLength)
+            {
+                maxMessageLength = GetMaxMessageLength(defaultEncoding, true);
+                return Split(vText, maxMessageLength).Count;
+            }
+            return 1;
+        }
+
         private static int GetMaxMessageLength(DataCoding encoding, bool includeUdh)
         {
             switch (encoding)
