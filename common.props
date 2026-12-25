@@ -1,7 +1,7 @@
 <Project>
   <PropertyGroup>
     <LangVersion>latest</LangVersion>
-    <Version>2.1.0-prepaid.1</Version>
+    <Version>2.1.0-prepaid.2</Version>
     <NoWarn>$(NoWarn);CS1591</NoWarn>
     <PackageProjectUrl>https://github.com/AdhamAwadhi/JamaaSMPP/</PackageProjectUrl>
     <RepositoryType>git</RepositoryType>
@@ -24,7 +24,7 @@
     <AssemblyVersion>2.1.0.0</AssemblyVersion>
     <FileVersion>2.1.0.0</FileVersion>
     <PackageReleaseNotes>
-      v2.1.0-prepaid.1
+      v2.1.0-prepaid.2
 
       - Added: event-driven SmppServer and SmppServerSession
       - Improved: TCP send serialization, partial sends, PDU length validation, and lifecycle safety
